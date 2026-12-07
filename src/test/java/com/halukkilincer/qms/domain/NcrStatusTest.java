@@ -24,5 +24,8 @@ class NcrStatusTest {
 
         assertThat(NcrStatus.CLOSED.canTransitionTo(NcrStatus.OPEN)).isFalse();
         assertThat(NcrStatus.CANCELLED.canTransitionTo(NcrStatus.UNDER_REVIEW)).isFalse();
+
+        assertThat(NcrStatus.OPEN.canTransitionTo(NcrStatus.OPEN)).isFalse();
+        assertThat(NcrStatus.UNDER_REVIEW.canTransitionTo(null)).isFalse();
     }
 }

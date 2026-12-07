@@ -113,4 +113,78 @@ class NcrWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.data.severity").exists())
                 .andExpect(jsonPath("$.data.reportedBy").exists());
     }
+
+    @Test
+    void lookupByNumber_AndRejectEmptyUpdate() throws Exception {
+        MvcResult created = mockMvc.perform(post("/api/v1/ncrs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Scratch on wafer edge",
+                                  "description": "Visual defect during incoming inspection.",
+                                  "severity": "MEDIUM",
+                                  "reportedBy": "incoming.qa"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        JsonNode data = objectMapper.readTree(created.getResponse().getContentAsString()).path("data");
+        long id = data.path("id").asLong();
+        String ncrNumber = data.path("ncrNumber").asText();
+
+        mockMvc.perform(get("/api/v1/ncrs/by-number/{ncrNumber}", ncrNumber.toLowerCase()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(id))
+                .andExpect(jsonPath("$.data.ncrNumber").value(ncrNumber));
+
+        mockMvc.perform(put("/api/v1/ncrs/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data").value("At least one updatable field is required"));
+    }
+
+    @Test
+    void closeRequiresNote_AndCancelRequiresNote() throws Exception {
+        MvcResult created = mockMvc.perform(post("/api/v1/ncrs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "Mislabeled container",
+                                  "description": "Container label does not match traveler.",
+                                  "severity": "LOW",
+                                  "reportedBy": "floor.lead"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        long id = objectMapper.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(put("/api/v1/ncrs/{id}/status", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"UNDER_REVIEW"}
+                                """))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/v1/ncrs/{id}/status", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"CLOSED"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.data").value("note is required when moving to CLOSED"));
+
+        mockMvc.perform(put("/api/v1/ncrs/{id}/status", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"status":"CANCELLED","note":"Duplicate of earlier NCR"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.data.dispositionNotes").value("[CANCELLED] Duplicate of earlier NCR"));
+    }
 }
