@@ -11,6 +11,9 @@ public enum NcrStatus {
     CANCELLED;
 
     public boolean canTransitionTo(NcrStatus next) {
+        if (next == null || next == this) {
+            return false;
+        }
         return allowedTransitions().contains(next);
     }
 

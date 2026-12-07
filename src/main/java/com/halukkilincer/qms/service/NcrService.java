@@ -102,6 +102,13 @@ public class NcrService {
             }
             ncr.setContainmentAction(action);
         }
+        if (next == NcrStatus.CLOSED || next == NcrStatus.CANCELLED) {
+            if (trimToNull(request.note()) == null) {
+                throw new BadRequestException(
+                        "note is required when moving to " + next
+                );
+            }
+        }
         ncr.setStatus(next);
         if (request.note() != null && !request.note().isBlank()) {
             String existing = ncr.getDispositionNotes();
