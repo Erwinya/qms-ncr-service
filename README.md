@@ -10,6 +10,9 @@ Repository: [Erwinya/qms-ncr-service](https://github.com/Erwinya/qms-ncr-service
 - List and filter by status
 - Update details while the report is active
 - Field-level validation (`VALIDATION_FAILED`); `containmentAction` required for `CONTAINED`
+- `note` required when moving to `CLOSED` or `CANCELLED`; same-status transitions rejected
+- Lookup by business number via `GET /api/v1/ncrs/by-number/{ncrNumber}`
+- Reject empty update payloads (at least one field required)
 - Expose `/actuator/health` for local and container probes
 - Enforce a clear status workflow:
 
@@ -32,7 +35,7 @@ Local browser requests are allowed from the companion [ncr-console](https://gith
 
 - Java 17+
 - Maven 3.9+
-- GitHub Actions CI runs `./mvnw test` on push
+- GitHub Actions CI runs Maven tests on Ubuntu and Windows
 
 ## Run locally (H2 by default)
 
@@ -67,12 +70,28 @@ Content-Type: application/json
 ```
 
 ```http
+GET /api/v1/ncrs/by-number/NCR-2026-0001
+```
+
+```http
 PUT /api/v1/ncrs/{id}/status
 Content-Type: application/json
 
 {
   "status": "UNDER_REVIEW",
   "note": "Assigned to process engineering"
+}
+```
+
+Closing or cancelling requires a note:
+
+```http
+PUT /api/v1/ncrs/{id}/status
+Content-Type: application/json
+
+{
+  "status": "CANCELLED",
+  "note": "Duplicate of earlier NCR"
 }
 ```
 
