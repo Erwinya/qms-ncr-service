@@ -44,15 +44,20 @@ public class NcrService {
     }
 
     @Transactional(readOnly = true)
-    public List<NcrResponse> list(NcrStatus status) {
-        List<Nonconformance> items = status == null
-                ? repository.findAllByOrderByCreatedAtDesc()
-                : repository.findByStatusOrderByCreatedAtDesc(status);
-        return items.stream().map(NcrResponse::from).toList();
+    public NcrResponse getByNcrNumber(String ncrNumber) {
+        String key = trimToNull(ncrNumber);
+        if (key == null) {
+            throw new BadRequestException("ncrNumber is required");
+        }
+        return NcrResponse.from(repository.findByNcrNumberIgnoreCase(key)
+                .orElseThrow(() -> new NotFoundException("NCR not found: " + key)));
     }
 
     @Transactional
     public NcrResponse update(Long id, UpdateNcrRequest request) {
+        if (!hasUpdatableFields(request)) {
+            throw new BadRequestException("At least one updatable field is required");
+        }
         Nonconformance ncr = find(id);
         if (ncr.getStatus() == NcrStatus.CLOSED || ncr.getStatus() == NcrStatus.CANCELLED) {
             throw new BadRequestException("Closed or cancelled NCRs cannot be edited");
@@ -79,6 +84,14 @@ public class NcrService {
             ncr.setDispositionNotes(trimToNull(request.dispositionNotes()));
         }
         return NcrResponse.from(repository.save(ncr));
+    }
+
+    @Transactional(readOnly = true)
+    public List<NcrResponse> list(NcrStatus status) {
+        List<Nonconformance> items = status == null
+                ? repository.findAllByOrderByCreatedAtDesc()
+                : repository.findByStatusOrderByCreatedAtDesc(status);
+        return items.stream().map(NcrResponse::from).toList();
     }
 
     @Transactional
@@ -129,6 +142,16 @@ public class NcrService {
         String prefix = "NCR-" + Year.now().getValue() + "-";
         long count = repository.countByNcrNumberStartingWith(prefix);
         return prefix + String.format("%04d", count + 1);
+    }
+
+    private static boolean hasUpdatableFields(UpdateNcrRequest request) {
+        return request.title() != null
+                || request.description() != null
+                || request.severity() != null
+                || request.lotNumber() != null
+                || request.partNumber() != null
+                || request.containmentAction() != null
+                || request.dispositionNotes() != null;
     }
 
     private static String trimToNull(String value) {

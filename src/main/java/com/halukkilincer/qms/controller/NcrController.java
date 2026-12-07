@@ -49,6 +49,12 @@ public class NcrController {
         return ResponseEntity.ok(ApiResponse.success(ncrService.list(status), 200));
     }
 
+    @GetMapping("/by-number/{ncrNumber}")
+    @Operation(summary = "Get NCR by business number")
+    public ResponseEntity<ApiResponse<NcrResponse>> getByNumber(@PathVariable String ncrNumber) {
+        return ResponseEntity.ok(ApiResponse.success(ncrService.getByNcrNumber(ncrNumber), 200));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get NCR by id")
     public ResponseEntity<ApiResponse<NcrResponse>> get(@PathVariable Long id) {
